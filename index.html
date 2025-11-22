@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Multi-String Bracelet Maker (Mobile)</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --panel: #141824;
+      --panel-soft: #1b2030;
+      --accent: #ffb347;
+      --ink: #f8f5ff;
+      --muted: #9ca4c5;
+      --border: #292f45;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, sans-serif;
+      background: radial-gradient(circle at top, #252842, #04050a);
+      color: var(--ink);
+      user-select: none;
+    }
+
+    .app {
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+    }
+
+    .sidebar,
+    .rightbar {
+      width: 260px;
+      padding: 16px;
+      border-right: 1px solid var(--border);
+      background: linear-gradient(160deg, #161824, #0f1018);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .rightbar {
+      border-right: none;
+      border-left: 1px solid var(--border);
+    }
+
+    h1 {
+      font-size: 18px;
+      margin: 0 0 4px;
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 8px 0 4px;
+    }
+
+    .palette-group {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 8px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+
+    .palette-item {
+      width: 45px;
+      height: 45px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      position: relative;
+      touch-action: none;
+    }
+
+    .palette-item-label {
+      position: absolute;
+      bottom: -14px;
+      font-size: 9px;
+      color: var(--muted);
+      text-align: center;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    .palette-string-preview {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 2px dashed rgba(255,255,255,0.7);
+      background: transparent;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-soft);
+      color: var(--ink);
+      font-size: 11px;
+      padding: 8px 12px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    .selected-info {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+      min-height: 14px;
+    }
+
+    .workspace {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 20px;
+      overflow: hidden;
+    }
+
+    .workspace-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .workspace-title {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .workspace-hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .bracelet-area-wrapper {
+      flex: 1;
+      overflow: hidden;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: radial-gradient(circle at top, #242941, #090a12);
+    }
+
+    .bracelet-area {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+      touch-action: none; /* important for mobile dragging */
+    }
+
+    .bracelet-area-hint {
+      position: absolute;
+      left: 50%;
+      top: 16%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.4);
+      pointer-events: none;
+      text-align: center;
+      max-width: 260px;
+    }
+
+    /* Pieces (beads / chains / locks) */
+    .piece {
+      position: absolute;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      transition: box-shadow 0.1s ease;
+      touch-action: none;
+    }
+
+    .piece:active {
+      cursor: grabbing;
+    }
+
+    .piece.selected {
+      box-shadow: 0 0 0 2px rgba(255, 180, 70, 0.9);
+    }
+
+    .bead {
+      border-radius: 999px;
+    }
+
+    .bead-opaque {
+      box-shadow:
+        0 0 4px rgba(0, 0, 0, 0.7),
+        inset 2px 2px 3px rgba(255, 255, 255, 0.7),
+        inset -3px -4px 5px rgba(0, 0, 0, 0.7);
+    }
+
+    .bead-crystal {
+      background-image: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.9), transparent 55%);
+      box-shadow:
+        0 0 10px rgba(255, 255, 255, 0.25),
+        inset 2px 2px 5px rgba(255, 255, 255, 0.8),
+        inset -3px -4px 7px rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(2px);
+    }
+
+    .chain-piece {
+      border-radius: 999px;
+      box-shadow:
+        0 0 6px rgba(0, 0, 0, 0.7),
+        inset 1px 1px 2px rgba(255, 255, 255, 0.6),
+        inset -1px -2px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .lock-piece {
+      border-radius: 8px;
+      box-shadow:
+        0 0 8px rgba(0, 0, 0, 0.6),
+        inset 1px 1px 2px rgba(255, 255, 255, 0.5),
+        inset -1px -2px 3px rgba(0, 0, 0, 0.9);
+    }
+
+    .lock-loop {
+      position: absolute;
+      top: -8px;
+      width: 12px;
+      height: 10px;
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.8);
+      border-bottom: none;
+      left: 50%;
+      transform: translateX(-50%);
+      background: transparent;
+    }
+
+    /* String loops */
+    .string-loop {
+      position: absolute;
+      border-radius: 50%;
+      border: 3px dashed rgba(255, 255, 255, 0.38);
+      background: radial-gradient(circle, rgba(0,0,0,0.35), rgba(0,0,0,0.0));
+      cursor: move;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    .string-loop.selected {
+      box-shadow: 0 0 0 2px rgba(255, 180, 70, 0.9);
+    }
+
+    .string-loop.gold {
+      border-color: rgba(246, 211, 101, 0.85);
+    }
+
+    .string-loop.silver {
+      border-color: rgba(207, 217, 223, 0.85);
+    }
+
+    .resize-handle {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      border: 1px solid rgba(0, 0, 0, 0.8);
+      background: #ffd27f;
+      right: -6px;
+      bottom: -6px;
+      cursor: se-resize;
+      box-shadow: 0 0 4px rgba(0,0,0,0.8);
+      touch-action: none;
+    }
+
+    /* Custom bead controls */
+    .custom-controls {
+      padding: 8px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .custom-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .custom-row label {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .custom-row select,
+    .custom-row input[type="color"] {
+      flex: 1;
+      background: var(--panel-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 6px;
+      color: var(--ink);
+      font-size: 11px;
+    }
+
+    .custom-row input[type="color"] {
+      padding: 0;
+      height: 24px;
+      cursor: pointer;
+    }
+
+    .size-options {
+      display: flex;
+      gap: 4px;
+      justify-content: flex-end;
+    }
+
+    .size-options label {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 10px;
+      color: var(--muted);
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .size-options input {
+      margin: 0;
+    }
+
+    .toggle-active {
+      border-color: var(--accent);
+      background: rgba(255, 180, 70, 0.12);
+    }
+
+    .marquee {
+      position: absolute;
+      border: 1px dashed rgba(255, 255, 255, 0.7);
+      background: rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        flex-direction: column;
+      }
+      .sidebar,
+      .rightbar {
+        width: 100%;
+        height: 32vh;
+        flex-shrink: 0;
+        border-right: none;
+        border-left: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .rightbar {
+        border-top: 1px solid var(--border);
+        border-bottom: none;
+      }
+      .workspace {
+        height: 36vh;
+        padding: 8px 10px;
+      }
+      .workspace-header {
+        flex-direction: column;
+        gap: 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- LEFT SIDEBAR -->
+    <div class="sidebar">
+      <div>
+        <h1>Bracelet Maker</h1>
+        <div class="subtitle">
+          Drag loops for strings. Add beads, crystals, chains &amp; locks. Snap to strings or other beads.
+        </div>
+      </div>
+
+      <div class="section-label">Strings</div>
+      <div class="palette-group">
+        <div class="palette-item"
+             data-piece='{"type":"string","width":140,"height":140,"variant":"gold"}'>
+          <div class="palette-string-preview" style="border-color:rgba(246,211,101,0.9);"></div>
+          <div class="palette-item-label">Gold loop</div>
+        </div>
+        <div class="palette-item"
+             data-piece='{"type":"string","width":110,"height":160,"variant":"silver"}'>
+          <div class="palette-string-preview" style="border-color:rgba(207,217,223,0.9);"></div>
+          <div class="palette-item-label">Oblong</div>
+        </div>
+        <div class="palette-item"
+             data-piece='{"type":"string","width":90,"height":90,"variant":"silver"}'>
+          <div class="palette-string-preview" style="border-color:rgba(207,217,223,0.9);border-style:solid;"></div>
+          <div class="palette-item-label">Small</div>
+        </div>
+        <div class="palette-item"
+             data-piece='{"type":"string","width":180,"height":120,"variant":"gold"}'>
+          <div class="palette-string-preview" style="border-color:rgba(246,211,101,0.9);border-style:solid;"></div>
+          <div class="palette-item-label">Big</div>
+        </div>
+      </div>
+
+      <div class="section-label">Opaque Beads</div>
+      <div class="palette-group">
+        <div class="palette-item" data-piece='{"type":"bead","style":"opaque","color":"#f25f5c","size":26}'>
+          <div class="bead bead-opaque" style="width:26px;height:26px;background:#f25f5c;"></div>
+          <div class="palette-item-label">Red</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"opaque","color":"#ffe066","size":26}'>
+          <div class="bead bead-opaque" style="width:26px;height:26px;background:#ffe066;"></div>
+          <div class="palette-item-label">Yellow</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"opaque","color":"#2ec4b6","size":26}'>
+          <div class="bead bead-opaque" style="width:26px;height:26px;background:#2ec4b6;"></div>
+          <div class="palette-item-label">Teal</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"opaque","color":"#ffffff","size":26}'>
+          <div class="bead bead-opaque" style="width:26px;height:26px;background:#ffffff;"></div>
+          <div class="palette-item-label">White</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"opaque","color":"#4d4d4d","size":26}'>
+          <div class="bead bead-opaque" style="width:26px;height:26px;background:#4d4d4d;"></div>
+          <div class="palette-item-label">Black</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"opaque","color":"#c99789","size":26}'>
+          <div class="bead bead-opaque" style="width:26px;height:26px;background:#c99789;"></div>
+          <div class="palette-item-label">Clay</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"opaque","color":"#9b5de5","size":26}'>
+          <div class="bead bead-opaque" style="width:26px;height:26px;background:#9b5de5;"></div>
+          <div class="palette-item-label">Violet</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"opaque","color":"#ff9f1c","size":26}'>
+          <div class="bead bead-opaque" style="width:26px;height:26px;background:#ff9f1c;"></div>
+          <div class="palette-item-label">Orange</div>
+        </div>
+      </div>
+
+      <div class="section-label">Crystal Beads</div>
+      <div class="palette-group">
+        <div class="palette-item" data-piece='{"type":"bead","style":"crystal","color":"rgba(135,206,250,0.65)","size":24}'>
+          <div class="bead bead-crystal" style="width:24px;height:24px;background:radial-gradient(circle at 30% 20%, #ffffff, transparent 60%), rgba(135,206,250,0.65);"></div>
+          <div class="palette-item-label">Sky</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"crystal","color":"rgba(255,182,193,0.7)","size":24}'>
+          <div class="bead bead-crystal" style="width:24px;height:24px;background:radial-gradient(circle at 30% 20%, #ffffff, transparent 60%), rgba(255,182,193,0.7);"></div>
+          <div class="palette-item-label">Rose</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"crystal","color":"rgba(173,255,47,0.7)","size":24}'>
+          <div class="bead bead-crystal" style="width:24px;height:24px;background:radial-gradient(circle at 30% 20%, #ffffff, transparent 60%), rgba(173,255,47,0.7);"></div>
+          <div class="palette-item-label">Lime</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"bead","style":"crystal","color":"rgba(186,85,211,0.7)","size":24}'>
+          <div class="bead bead-crystal" style="width:24px;height:24px;background:radial-gradient(circle at 30% 20%, #ffffff, transparent 60%), rgba(186,85,211,0.7);"></div>
+          <div class="palette-item-label">Amethyst</div>
+        </div>
+      </div>
+
+      <div class="section-label">Custom Bead</div>
+      <div class="custom-controls">
+        <div class="custom-row">
+          <label for="customBeadStyle">Type</label>
+          <select id="customBeadStyle">
+            <option value="opaque">Opaque</option>
+            <option value="crystal">Crystal</option>
+          </select>
+        </div>
+        <div class="custom-row">
+          <label for="customBeadColor">Color</label>
+          <input type="color" id="customBeadColor" value="#ffb347" />
+        </div>
+        <div class="custom-row">
+          <span>Size</span>
+          <div class="size-options">
+            <label><input type="radio" name="beadSize" value="2" />2mm</label>
+            <label><input type="radio" name="beadSize" value="4" checked />4mm</label>
+            <label><input type="radio" name="beadSize" value="6" />6mm</label>
+          </div>
+        </div>
+      </div>
+      <div class="palette-group">
+        <div class="palette-item" id="customBeadPalette"
+             data-piece='{"type":"bead","style":"opaque","color":"#ffb347","size":26}'>
+          <div class="bead bead-opaque" id="customBeadPreview"
+               style="width:26px;height:26px;background:#ffb347;"></div>
+          <div class="palette-item-label">Custom</div>
+        </div>
+      </div>
+
+      <div class="section-label">Chains &amp; Locks</div>
+      <div class="palette-group">
+        <div class="palette-item" data-piece='{"type":"chain","color":"gold","width":40,"height":10}'>
+          <div class="chain-piece" style="width:36px;height:10px;background:linear-gradient(135deg,#f6d365,#fda085);"></div>
+          <div class="palette-item-label">Gold</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"chain","color":"silver","width":40,"height":10}'>
+          <div class="chain-piece" style="width:36px;height:10px;background:linear-gradient(135deg,#cfd9df,#e2ebf0);"></div>
+          <div class="palette-item-label">Silver</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"lock","color":"gold","width":18,"height":20}'>
+          <div class="lock-piece" style="width:16px;height:18px;background:linear-gradient(140deg,#f6d365,#fda085);position:relative;">
+            <div class="lock-loop"></div>
+          </div>
+          <div class="palette-item-label">Lock</div>
+        </div>
+        <div class="palette-item" data-piece='{"type":"lock","color":"silver","width":18,"height":20}'>
+          <div class="lock-piece" style="width:16px;height:18px;background:linear-gradient(140deg,#cfd9df,#e2ebf0);position:relative;">
+            <div class="lock-loop"></div>
+          </div>
+          <div class="palette-item-label">Lock</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER WORKSPACE -->
+    <div class="workspace">
+      <div class="workspace-header">
+        <div class="workspace-title">Design Area</div>
+        <div class="workspace-hint">
+          Tip: Drag loops first. Resize via the little square handle. Beads snap to loops or to each other.
+        </div>
+      </div>
+      <div class="bracelet-area-wrapper">
+        <div class="bracelet-area" id="braceletArea">
+          <div class="bracelet-area-hint">
+            Drag in <b>string loops</b> from the left.<br/>
+            Then drop beads onto the loops or around other beads to build patterns &amp; flowers.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT TOOLBAR -->
+    <div class="rightbar">
+      <div class="section-label">Selection</div>
+      <div class="toolbar">
+        <button id="toggleBeadOnly">Bead-only select: OFF</button>
+        <button id="toggleMarquee">Multi-select tool: OFF</button>
+      </div>
+
+      <div class="section-label">Edit</div>
+      <div class="toolbar">
+        <button id="duplicate-selected">Duplicate selection</button>
+        <button id="delete-selected">Delete selected</button>
+        <button id="clear-all">Clear all</button>
+      </div>
+
+      <div class="section-label">Export</div>
+      <div class="toolbar">
+        <button id="save-png">Save PNG (transparent)</button>
+        <button id="save-json">Save JSON</button>
+        <button id="load-json-btn">Load JSON</button>
+        <input type="file" id="load-json" accept="application/json" style="display:none" />
+      </div>
+
+      <div class="section-label">Info</div>
+      <div class="selected-info" id="selected-info">
+        No piece selected.
+      </div>
+    </div>
+  </div>
+
+  <!-- html2canvas for PNG export -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+  <script>
+    const braceletArea = document.getElementById("braceletArea");
+    const deleteBtn = document.getElementById("delete-selected");
+    const clearBtn = document.getElementById("clear-all");
+    const duplicateBtn = document.getElementById("duplicate-selected");
+    const selectedInfo = document.getElementById("selected-info");
+
+    const toggleBeadOnlyBtn = document.getElementById("toggleBeadOnly");
+    const toggleMarqueeBtn = document.getElementById("toggleMarquee");
+    const savePngBtn = document.getElementById("save-png");
+    const saveJsonBtn = document.getElementById("save-json");
+    const loadJsonBtn = document.getElementById("load-json-btn");
+    const loadJsonInput = document.getElementById("load-json");
+
+    // Custom bead controls
+    const customStyle = document.getElementById("customBeadStyle");
+    const customColor = document.getElementById("customBeadColor");
+    const customSizeRadios = document.querySelectorAll('input[name="beadSize"]');
+    const customBeadPalette = document.getElementById("customBeadPalette");
+    const customBeadPreview = document.getElementById("customBeadPreview");
+
+    // STATE
+    let currentDrag = null; // dragging or marquee
+    const selectedSet = new Set(); // multi-selection
+    let beadOnlySelection = false;
+    let marqueeMode = false;
+
+    // Audio for snap
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      return audioCtx;
+    }
+
+    function playLockSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      if (ctx.state === "suspended") {
+        ctx.resume();
+      }
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(1200, now);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    function areaRect() {
+      return braceletArea.getBoundingClientRect();
+    }
+
+    function clampToArea(el) {
+      const rectArea = areaRect();
+      const rect = el.getBoundingClientRect();
+      let left = parseFloat(el.style.left || "0");
+      let top = parseFloat(el.style.top || "0");
+      const maxLeft = rectArea.width - rect.width;
+      const maxTop = rectArea.height - rect.height;
+      left = Math.max(0, Math.min(maxLeft, left));
+      top = Math.max(0, Math.min(maxTop, top));
+      el.style.left = left + "px";
+      el.style.top = top + "px";
+    }
+
+    // ---- Selection helpers ----
+    function clearSelection() {
+      selectedSet.forEach(el => el.classList.remove("selected"));
+      selectedSet.clear();
+      updateSelectedInfo();
+    }
+
+    function selectElement(el, additive = false) {
+      if (beadOnlySelection && el.classList.contains("string-loop")) {
+        return;
+      }
+      if (!additive) clearSelection();
+      selectedSet.add(el);
+      el.classList.add("selected");
+      updateSelectedInfo();
+    }
+
+    function selectMany(els) {
+      clearSelection();
+      els.forEach(el => {
+        if (el.dataset.type === "bead") {
+          selectedSet.add(el);
+          el.classList.add("selected");
+        }
+      });
+      updateSelectedInfo();
+    }
+
+    function updateSelectedInfo() {
+      if (selectedSet.size === 0) {
+        selectedInfo.textContent = "No piece selected.";
+        return;
+      }
+      if (selectedSet.size > 1) {
+        selectedInfo.textContent = `${selectedSet.size} pieces selected.`;
+        return;
+      }
+      const el = [...selectedSet][0];
+      const t = el.dataset.type;
+      const style = el.dataset.style || "";
+      if (t === "string") {
+        selectedInfo.textContent =
+          "Selected: String loop (drag to move, grab the corner square to resize).";
+      } else if (t === "bead") {
+        selectedInfo.textContent =
+          "Selected: " + (style === "crystal" ? "Crystal bead" : "Opaque bead");
+      } else if (t === "chain") {
+        selectedInfo.textContent = "Selected: Chain segment";
+      } else if (t === "lock") {
+        selectedInfo.textContent = "Selected: Lock / clasp";
+      } else {
+        selectedInfo.textContent = "Selected item";
+      }
+    }
+
+    // ---- Custom bead helpers ----
+    function hexToRgba(hex, alpha) {
+      let h = hex.replace("#", "");
+      if (h.length === 3) {
+        h = h.split("").map(ch => ch + ch).join("");
+      }
+      const r = parseInt(h.substring(0, 2), 16) || 0;
+      const g = parseInt(h.substring(2, 4), 16) || 0;
+      const b = parseInt(h.substring(4, 6), 16) || 0;
+      return `rgba(${r},${g},${b},${alpha})`;
+    }
+
+    function getSelectedBeadSizePx() {
+      const checked = document.querySelector('input[name="beadSize"]:checked');
+      const val = checked ? checked.value : "4";
+      if (val === "2") return 18; // 2mm
+      if (val === "6") return 34; // 6mm
+      return 26; // 4mm default
+    }
+
+    function updateCustomBeadConfig() {
+      const style = customStyle.value; // "opaque" or "crystal"
+      const colorHex = customColor.value;
+      const sizePx = getSelectedBeadSizePx();
+
+      const config = {
+        type: "bead",
+        style,
+        color: style === "crystal" ? hexToRgba(colorHex, 0.7) : colorHex,
+        size: sizePx
+      };
+
+      customBeadPalette.dataset.piece = JSON.stringify(config);
+
+      // Update preview
+      customBeadPreview.classList.add("bead");
+      customBeadPreview.classList.remove("bead-opaque", "bead-crystal");
+      customBeadPreview.style.width = sizePx + "px";
+      customBeadPreview.style.height = sizePx + "px";
+
+      if (style === "opaque") {
+        customBeadPreview.classList.add("bead-opaque");
+        customBeadPreview.style.background = colorHex;
+      } else {
+        customBeadPreview.classList.add("bead-crystal");
+        const rgba = hexToRgba(colorHex, 0.7);
+        customBeadPreview.style.background =
+          `radial-gradient(circle at 30% 20%, #ffffff, transparent 60%), ${rgba}`;
+      }
+    }
+
+    customStyle.addEventListener("change", updateCustomBeadConfig);
+    customColor.addEventListener("input", updateCustomBeadConfig);
+    customSizeRadios.forEach(r => r.addEventListener("change", updateCustomBeadConfig));
+    updateCustomBeadConfig(); // init
+
+    // ---- Element creation ----
+    function createPieceElement(config) {
+      const piece = document.createElement("div");
+      piece.classList.add("piece");
+      piece.dataset.type = config.type;
+
+      if (config.type === "bead") {
+        piece.dataset.style = config.style;
+        piece.dataset.color = config.color;
+        piece.style.width = config.size + "px";
+        piece.style.height = config.size + "px";
+
+        const bead = document.createElement("div");
+        bead.classList.add("bead");
+        if (config.style === "opaque") {
+          bead.classList.add("bead-opaque");
+          bead.style.background = config.color;
+        } else {
+          bead.classList.add("bead-crystal");
+          bead.style.background =
+            `radial-gradient(circle at 30% 20%, #ffffff, transparent 60%), ${config.color}`;
+        }
+        bead.style.width = "100%";
+        bead.style.height = "100%";
+        piece.appendChild(bead);
+      }
+
+      if (config.type === "chain") {
+        piece.style.width = config.width + "px";
+        piece.style.height = config.height + "px";
+        piece.dataset.color = config.color;
+
+        const chain = document.createElement("div");
+        chain.classList.add("chain-piece");
+        chain.style.width = "100%";
+        chain.style.height = "100%";
+        chain.style.background =
+          config.color === "silver"
+            ? "linear-gradient(135deg,#cfd9df,#e2ebf0)"
+            : "linear-gradient(135deg,#f6d365,#fda085)";
+        piece.appendChild(chain);
+      }
+
+      if (config.type === "lock") {
+        piece.style.width = config.width + "px";
+        piece.style.height = config.height + "px";
+        piece.dataset.color = config.color;
+
+        const lock = document.createElement("div");
+        lock.classList.add("lock-piece");
+        lock.style.width = "100%";
+        lock.style.height = "100%";
+        lock.style.position = "relative";
+        lock.style.background =
+          config.color === "silver"
+            ? "linear-gradient(140deg,#cfd9df,#e2ebf0)"
+            : "linear-gradient(140deg,#f6d365,#fda085)";
+
+        const loop = document.createElement("div");
+        loop.classList.add("lock-loop");
+        lock.appendChild(loop);
+
+        piece.appendChild(lock);
+      }
+
+      piece.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        e.stopPropagation();
+        startPieceDrag(e, piece);
+      });
+
+      return piece;
+    }
+
+    function createStringLoop(config) {
+      const loop = document.createElement("div");
+      loop.classList.add("string-loop");
+      loop.dataset.type = "string";
+      const w = config.width || 140;
+      const h = config.height || 140;
+      loop.style.width = w + "px";
+      loop.style.height = h + "px";
+      if (config.variant) loop.dataset.variant = config.variant;
+
+      if (config.variant === "gold") {
+        loop.classList.add("gold");
+      } else if (config.variant === "silver") {
+        loop.classList.add("silver");
+      }
+
+      const handle = document.createElement("div");
+      handle.classList.add("resize-handle");
+      loop.appendChild(handle);
+
+      loop.addEventListener("pointerdown", e => {
+        if (beadOnlySelection) return; // ignore when bead-only mode is on
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.target === handle) return; // resizing has its own handler
+        const rect = loop.getBoundingClientRect();
+        currentDrag = {
+          kind: "string",
+          mode: "move",
+          element: loop,
+          offsetX: e.clientX - rect.left,
+          offsetY: e.clientY - rect.top
+        };
+        selectElement(loop);
+      });
+
+      handle.addEventListener("pointerdown", e => {
+        if (beadOnlySelection) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = loop.getBoundingClientRect();
+        currentDrag = {
+          kind: "string",
+          mode: "resize",
+          element: loop,
+          startX: e.clientX,
+          startY: e.clientY,
+          startWidth: rect.width,
+          startHeight: rect.height
+        };
+        selectElement(loop);
+      });
+
+      return loop;
+    }
+
+    // ---- Drag from palette ----
+    document.querySelectorAll(".palette-item").forEach(item => {
+      item.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        const config = JSON.parse(item.dataset.piece);
+
+        // Make ALL beads follow the 2mm / 4mm / 6mm selector
+        if (config.type === "bead") {
+          config.size = getSelectedBeadSizePx();
+        }
+
+        let el;
+        if (config.type === "string") {
+          el = createStringLoop(config);
+        } else {
+          el = createPieceElement(config);
+        }
+        braceletArea.appendChild(el);
+
+        const aRect = areaRect();
+        const rect = el.getBoundingClientRect();
+        const offsetX = rect.width / 2;
+        const offsetY = rect.height / 2;
+
+        const x = e.clientX - aRect.left - offsetX;
+        const y = e.clientY - aRect.top - offsetY;
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+        clampToArea(el);
+
+        currentDrag = {
+          kind: config.type === "string" ? "string" : "piece",
+          mode: "move",
+          element: el,
+          offsetX,
+          offsetY
+        };
+
+        selectElement(el);
+      });
+    });
+
+    // ---- Piece dragging ----
+    function startPieceDrag(e, piece) {
+      const aRect = areaRect();
+      const rect = piece.getBoundingClientRect();
+      const offsetX = e.clientX - rect.left;
+      const offsetY = e.clientY - rect.top;
+
+      if (!selectedSet.has(piece)) {
+        selectElement(piece);
+      }
+
+      const movingMany = selectedSet.size > 1;
+
+      if (movingMany) {
+        const items = [...selectedSet];
+        const offsets = items.map(el => {
+          const r = el.getBoundingClientRect();
+          return {
+            el,
+            dx: e.clientX - r.left,
+            dy: e.clientY - r.top
+          };
+        });
+        currentDrag = {
+          kind: "multiPieces",
+          items: offsets
+        };
+      } else {
+        currentDrag = {
+          kind: "piece",
+          element: piece,
+          offsetX,
+          offsetY
+        };
+      }
+    }
+
+    // ---- Snap logic (beads & chains) ----
+    function snapToStringOrBeads(piece) {
+      const aRect = areaRect();
+      const pRect = piece.getBoundingClientRect();
+      const centerX = pRect.left - aRect.left + pRect.width / 2;
+      const centerY = pRect.top - aRect.top + pRect.height / 2;
+
+      // 1) PRIORITY: snap to OTHER PIECES first
+      let bestBead = null;
+      let bestBeadDist = Infinity;
+
+      braceletArea.querySelectorAll(".piece").forEach(other => {
+        if (other === piece) return;
+        const oRect = other.getBoundingClientRect();
+        const ox = oRect.left - aRect.left + oRect.width / 2;
+        const oy = oRect.top - aRect.top + oRect.height / 2;
+        const dist = Math.hypot(centerX - ox, centerY - oy);
+        if (dist < bestBeadDist) {
+          bestBeadDist = dist;
+          bestBead = { ox, oy, oRect };
+        }
+      });
+
+      const beadSnapThreshold = 35;
+      if (bestBead && bestBeadDist <= beadSnapThreshold) {
+        let dx = centerX - bestBead.ox;
+        let dy = centerY - bestBead.oy;
+        let len = Math.hypot(dx, dy);
+        if (len < 1) {
+          dx = 1; dy = 0; len = 1;
+        }
+        dx /= len;
+        dy /= len;
+
+        const targetDist = (pRect.width / 2) + (bestBead.oRect.width / 2) - 2;
+        const xOn = bestBead.ox + dx * targetDist;
+        const yOn = bestBead.oy + dy * targetDist;
+
+        piece.style.left = (xOn - pRect.width / 2) + "px";
+        piece.style.top = (yOn - pRect.height / 2) + "px";
+
+        // Rotate chains along the line between pieces
+        if (piece.dataset.type === "chain") {
+          const angleRad = Math.atan2(dy, dx);
+          const angleDeg = angleRad * 180 / Math.PI;
+          piece.style.transform = `rotate(${angleDeg}deg)`;
+        } else {
+          piece.style.transform = "";
+        }
+
+        clampToArea(piece);
+        playLockSound();
+        return;
+      }
+
+      // 2) If no piece nearby enough, try snapping to STRING LOOPS
+      let bestString = null;
+      let bestStringDist = Infinity;
+
+      const loops = braceletArea.querySelectorAll(".string-loop");
+      loops.forEach(loop => {
+        const lRect = loop.getBoundingClientRect();
+        const cx = lRect.left - aRect.left + lRect.width / 2;
+        const cy = lRect.top - aRect.top + lRect.height / 2;
+        const a = lRect.width / 2;
+        const b = lRect.height / 2;
+
+        let dx = centerX - cx;
+        let dy = centerY - cy;
+        if (dx === 0 && dy === 0) {
+          dx = 0.01;
+          dy = 0.01;
+        }
+
+        const denom = Math.sqrt((dx * dx) / (a * a) + (dy * dy) / (b * b));
+        if (!denom || !isFinite(denom)) return;
+        const scale = 1 / denom;
+
+        const xOn = cx + dx * scale;
+        const yOn = cy + dy * scale;
+
+        const dist = Math.hypot(centerX - xOn, centerY - yOn);
+
+        // Tangent direction at that point on ellipse
+        const relX = xOn - cx;
+        const relY = yOn - cy;
+        let tx = -a * a * relY;
+        let ty = b * b * relX;
+        let tlen = Math.hypot(tx, ty);
+        let angleRad = 0;
+        if (tlen > 0) {
+          tx /= tlen;
+          ty /= tlen;
+          angleRad = Math.atan2(ty, tx);
+        }
+
+        if (dist < bestStringDist) {
+          bestStringDist = dist;
+          bestString = { xOn, yOn, angleRad };
+        }
+      });
+
+      const stringSnapThreshold = 30;
+      if (bestString && bestStringDist <= stringSnapThreshold) {
+        const newLeft = bestString.xOn - pRect.width / 2;
+        const newTop = bestString.yOn - pRect.height / 2;
+        piece.style.left = newLeft + "px";
+        piece.style.top = newTop + "px";
+
+        if (piece.dataset.type === "chain") {
+          const angleDeg = bestString.angleRad * 180 / Math.PI;
+          piece.style.transform = `rotate(${angleDeg}deg)`;
+        } else {
+          piece.style.transform = "";
+        }
+
+        clampToArea(piece);
+        playLockSound();
+      }
+    }
+
+    // ---- Global pointer move/up ----
+    document.addEventListener("pointermove", e => {
+      if (!currentDrag) return;
+      const aRect = areaRect();
+
+      if (currentDrag.kind === "piece") {
+        const el = currentDrag.element;
+        let x = e.clientX - aRect.left - currentDrag.offsetX;
+        let y = e.clientY - aRect.top - currentDrag.offsetY;
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+        clampToArea(el);
+      } else if (currentDrag.kind === "multiPieces") {
+        currentDrag.items.forEach(o => {
+          const el = o.el;
+          let x = e.clientX - areaRect().left - o.dx;
+          let y = e.clientY - areaRect().top - o.dy;
+          el.style.left = x + "px";
+          el.style.top = y + "px";
+          clampToArea(el);
+        });
+      } else if (currentDrag.kind === "string") {
+        const el = currentDrag.element;
+        if (currentDrag.mode === "move") {
+          let x = e.clientX - aRect.left - currentDrag.offsetX;
+          let y = e.clientY - aRect.top - currentDrag.offsetY;
+          el.style.left = x + "px";
+          el.style.top = y + "px";
+          clampToArea(el);
+        } else if (currentDrag.mode === "resize") {
+          let newW = currentDrag.startWidth + (e.clientX - currentDrag.startX);
+          let newH = currentDrag.startHeight + (e.clientY - currentDrag.startY);
+          const minSize = 50;
+          newW = Math.max(minSize, newW);
+          newH = Math.max(minSize, newH);
+          el.style.width = newW + "px";
+          el.style.height = newH + "px";
+          clampToArea(el);
+        }
+      } else if (currentDrag.kind === "marquee") {
+        const box = currentDrag.box;
+        const a = aRect;
+        const x1 = currentDrag.startX;
+        const y1 = currentDrag.startY;
+        const x2 = e.clientX - a.left;
+        const y2 = e.clientY - a.top;
+        const left = Math.min(x1, x2);
+        const top = Math.min(y1, y2);
+        const w = Math.abs(x2 - x1);
+        const h = Math.abs(y2 - y1);
+        box.style.left = left + "px";
+        box.style.top = top + "px";
+        box.style.width = w + "px";
+        box.style.height = h + "px";
+      }
+    });
+
+    document.addEventListener("pointerup", e => {
+      if (!currentDrag) return;
+
+      if (currentDrag.kind === "piece") {
+        snapToStringOrBeads(currentDrag.element);
+      } else if (currentDrag.kind === "multiPieces") {
+        currentDrag.items.forEach(o => snapToStringOrBeads(o.el));
+      } else if (currentDrag.kind === "marquee") {
+        const box = currentDrag.box;
+        const rect = box.getBoundingClientRect();
+        box.remove();
+        const aRect = areaRect();
+
+        const selected = [];
+        braceletArea.querySelectorAll(".piece").forEach(el => {
+          if (el.dataset.type !== "bead") return; // only beads for marquee
+          const r = el.getBoundingClientRect();
+          if (
+            r.right >= rect.left &&
+            r.left <= rect.right &&
+            r.bottom >= rect.top &&
+            r.top <= rect.bottom
+          ) {
+            selected.push(el);
+          }
+        });
+        selectMany(selected);
+      }
+
+      currentDrag = null;
+    });
+
+    // ---- Click empty area to deselect / start marquee ----
+    braceletArea.addEventListener("pointerdown", e => {
+      if (e.target !== braceletArea) return;
+
+      if (marqueeMode) {
+        e.preventDefault();
+        const aRect = areaRect();
+        const box = document.createElement("div");
+        box.classList.add("marquee");
+        braceletArea.appendChild(box);
+        currentDrag = {
+          kind: "marquee",
+          box,
+          startX: e.clientX - aRect.left,
+          startY: e.clientY - aRect.top
+        };
+      } else {
+        clearSelection();
+      }
+    });
+
+    // ---- Buttons ----
+    deleteBtn.addEventListener("click", () => {
+      if (selectedSet.size === 0) return;
+      selectedSet.forEach(el => el.remove());
+      clearSelection();
+    });
+
+    clearBtn.addEventListener("click", () => {
+      braceletArea.querySelectorAll(".piece, .string-loop").forEach(el => el.remove());
+      clearSelection();
+    });
+
+    duplicateBtn.addEventListener("click", () => {
+      if (selectedSet.size === 0) return;
+      const aRect = areaRect();
+      const clones = [];
+      selectedSet.forEach(el => {
+        const rect = el.getBoundingClientRect();
+        const left = parseFloat(el.style.left || rect.left - aRect.left);
+        const top = parseFloat(el.style.top || rect.top - aRect.top);
+        let newEl;
+        if (el.classList.contains("string-loop")) {
+          const cfg = {
+            width: rect.width,
+            height: rect.height,
+            variant: el.dataset.variant || "gold"
+          };
+          newEl = createStringLoop(cfg);
+        } else {
+          const type = el.dataset.type;
+          if (type === "bead") {
+            const size = rect.width;
+            const cfg = {
+              type: "bead",
+              style: el.dataset.style,
+              color: el.dataset.color,
+              size
+            };
+            newEl = createPieceElement(cfg);
+          } else if (type === "chain") {
+            const cfg = {
+              type: "chain",
+              color: el.dataset.color,
+              width: rect.width,
+              height: rect.height
+            };
+            newEl = createPieceElement(cfg);
+          } else if (type === "lock") {
+            const cfg = {
+              type: "lock",
+              color: el.dataset.color,
+              width: rect.width,
+              height: rect.height
+            };
+            newEl = createPieceElement(cfg);
+          }
+        }
+        if (!newEl) return;
+        newEl.style.left = left + 15 + "px";
+        newEl.style.top = top + 15 + "px";
+        newEl.style.transform = el.style.transform || "";
+        braceletArea.appendChild(newEl);
+        clampToArea(newEl);
+        clones.push(newEl);
+      });
+      selectMany(clones);
+    });
+
+    toggleBeadOnlyBtn.addEventListener("click", () => {
+      beadOnlySelection = !beadOnlySelection;
+      toggleBeadOnlyBtn.textContent = beadOnlySelection
+        ? "Bead-only select: ON"
+        : "Bead-only select: OFF";
+      toggleBeadOnlyBtn.classList.toggle("toggle-active", beadOnlySelection);
+    });
+
+    toggleMarqueeBtn.addEventListener("click", () => {
+      marqueeMode = !marqueeMode;
+      toggleMarqueeBtn.textContent = marqueeMode
+        ? "Multi-select tool: ON"
+        : "Multi-select tool: OFF";
+      toggleMarqueeBtn.classList.toggle("toggle-active", marqueeMode);
+    });
+
+    // ---- PNG Export ----
+    savePngBtn.addEventListener("click", async () => {
+      if (!window.html2canvas) {
+        alert("html2canvas not loaded");
+        return;
+      }
+      const canvas = await html2canvas(braceletArea, {
+        backgroundColor: null,
+        scale: 2
+      });
+      const link = document.createElement("a");
+      link.download = "bracelet.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    // ---- JSON Save / Load ----
+    function serializeProject() {
+      const items = [];
+      braceletArea.querySelectorAll(".string-loop, .piece").forEach(el => {
+        const isString = el.classList.contains("string-loop");
+        const entry = {
+          kind: isString ? "string" : "piece",
+          type: el.dataset.type,
+          variant: el.dataset.variant || null,
+          style: el.dataset.style || null,
+          color: el.dataset.color || null,
+          left: parseFloat(el.style.left || "0"),
+          top: parseFloat(el.style.top || "0"),
+          width: parseFloat(el.style.width || "0"),
+          height: parseFloat(el.style.height || "0"),
+          transform: el.style.transform || ""
+        };
+        items.push(entry);
+      });
+      return { items };
+    }
+
+    function loadProject(data) {
+      braceletArea.querySelectorAll(".string-loop, .piece").forEach(el => el.remove());
+      clearSelection();
+      if (!data || !Array.isArray(data.items)) return;
+
+      data.items.forEach(entry => {
+        let el;
+        if (entry.kind === "string") {
+          el = createStringLoop({
+            width: entry.width,
+            height: entry.height,
+            variant: entry.variant || "gold"
+          });
+          el.dataset.variant = entry.variant || "gold";
+        } else {
+          if (entry.type === "bead") {
+            el = createPieceElement({
+              type: "bead",
+              style: entry.style || "opaque",
+              color: entry.color || "#ffffff",
+              size: entry.width || 26
+            });
+          } else if (entry.type === "chain") {
+            el = createPieceElement({
+              type: "chain",
+              color: entry.color || "gold",
+              width: entry.width || 40,
+              height: entry.height || 10
+            });
+          } else if (entry.type === "lock") {
+            el = createPieceElement({
+              type: "lock",
+              color: entry.color || "gold",
+              width: entry.width || 18,
+              height: entry.height || 20
+            });
+          }
+        }
+        if (!el) return;
+        el.style.left = (entry.left || 0) + "px";
+        el.style.top = (entry.top || 0) + "px";
+        if (entry.width) el.style.width = entry.width + "px";
+        if (entry.height) el.style.height = entry.height + "px";
+        el.style.transform = entry.transform || "";
+        braceletArea.appendChild(el);
+      });
+    }
+
+    saveJsonBtn.addEventListener("click", () => {
+      const data = serializeProject();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "bracelet-project.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    loadJsonBtn.addEventListener("click", () => {
+      loadJsonInput.click();
+    });
+
+    loadJsonInput.addEventListener("change", () => {
+      const file = loadJsonInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          loadProject(data);
+        } catch (err) {
+          alert("Invalid JSON file.");
+        }
+      };
+      reader.readAsText(file);
+      loadJsonInput.value = "";
+    });
+  </script>
+</body>
+</html>
